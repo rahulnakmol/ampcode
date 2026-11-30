@@ -125,7 +125,9 @@ says so; name that contract in the ledger.
 At the cap, follow the calling contract's **disposition policy**: the open findings are fixed,
 replanned or filed, as the policy says. Do not ask the owner when a contract gives the policy.
 Without a contract, the owner decides, as `goldfishing` says. Record the disposition on every
-failed round past the cap. A cap never accepts findings by itself.
+failed round past the cap; the failed round that reaches the cap may carry it already, so a fix
+made at the cap is on record even when no reviewer is left for another round. A cap never
+accepts findings by itself.
 
 ## 8. Give the verdict
 

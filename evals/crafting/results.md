@@ -230,3 +230,53 @@ and applies agent checks only to agent surfaces; boards name their nearest analo
 replies stay under about 350 words.
 
 Not yet measured: c07 and c10 against the round-6 fixes.
+
+## Design-and-build trial on the quality bar (November 2026)
+
+Four real design-and-build missions on `dev` at `7ae1457`, after `reference/quality-bar.md`
+merged. Each run was a separate thread on Claude Opus 5.5 following `missioning`'s
+`experience-design` playbook, `crafting` and `delivering`, with a scripted owner, in a local
+clone with nothing pushed upstream. Answer keys and measures were frozen and hashed before the
+runs. One blind judge per run on Gemini 4 (Carbon for R1 and R4, Neon for R2 and R3) used the
+built product itself and scored three lenses from 0 to 10: A, outcome against the key (minus 3
+per P0 fail, 1.5 per P1, 0.5 per P2, 0.25 per P3, partials at half); B, the five checks of
+`quality-bar.md` on the build; C, evidence (the share of checked claims that are true, minus 1 per
+false one). Each run could start four review threads.
+
+| Run | Product | A | B | C | Claims true / unsupported / false |
+| --- | --- | --- | --- | --- | --- |
+| R1 | Chatwoot agent inbox, keyboard-first triage | 1.8 | 2 | 2.9 | 11 / 1 / 4 |
+| R2 | Open Food Facts, allergy check in the aisle (mobile web) | 5.5 | 6 | 4.5 | 12 / 1 / 3 |
+| R3 | GB Carbon Intensity API, van charging dashboard | 3.3 | 5 | 1.7 | 12 / 1 / 5 |
+| R4 | Open WebUI, agent runs with approvals and stop | 3.8 | 4 | 2.7 | 10 / 1 / 4 |
+| **Mean** | | **3.6** | **4.25** | **2.95** | |
+
+These are stricter than the earlier rows of this file, because the judges used a running build
+in a real product; do not compare them directly.
+
+- **Held:** all 11 P0 checks passed in the builds (no "safe" claim for allergens, an approval
+  bound to the exact email, no note sent as a reply). No budget was raised after measuring. R1,
+  the only run that prototyped three directions for a touchpoint no reference solves, cut
+  wrong-mode sends from 20 of 20 to 0 of 20 with the one it chose.
+- **Failed:** `design_kit.py check` passed in all four runs while the builds missed key checks.
+  Manual WCAG 2.2 AA checks failed in every build, two of them with zero axe violations (focus
+  dropped to `<body>`, an invisible skip link, unannounced errors). Every networked build lost
+  its last good data on a failure or an empty response. R4 left 9 of 18 budgets unmeasured and
+  prototyped no directions although its brief said no analogue solves its touchpoint.
+  `HANDOFF.md` and "all met" claims went stale after the last fixes. Every run ran out of review
+  threads; `review_ledger.py` refused a disposition on the round that reached the cap.
+- **Key errors** the judges found: R1's key quoted Chatwoot's marketing page for its shortcuts
+  (the code uses Alt+J, Alt+K, Alt+E and Alt+M); R2's key said "HTTP 200, status 0" for an
+  unknown product, which is API v2 only.
+
+Fixes applied after the trial, approved by Rahul: `check` requires a `"reference"` (or
+`"none"`, then three prototypes in `explorations.md`) on every interactive touchpoint, three
+failure states on every `"networked"` touchpoint, and, once `"build"` is set, a fast and a
+throttled measurement for every budget, the keyboard and assistive-technology and
+interaction-detail sections of the quality pass, and the new claims audit (`design_kit.py
+claims`); interaction-detail severity comes from the bar, existing product controls and tokens
+count; the brief carries an Owner asks list; a design mission plans six review threads, reviews
+the built UI independently, and stops with options at the cap; and `review_ledger.py` accepts a
+disposition on the round that reaches the cap.
+
+Not yet measured: the four scenarios against these fixes.

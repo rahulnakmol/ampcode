@@ -224,6 +224,13 @@ class Check(LedgerCase):
         rounds = [round_(self.repo, self.base, self.head, [REGRESSION], n) for n in (1, 2, 3)]
         self.assertEqual(self.check({"rounds": rounds}).returncode, 0)
 
+    def test_the_failed_round_that_reaches_the_cap_may_record_its_disposition(self):
+        rounds = [round_(self.repo, self.base, self.head, [REGRESSION], n) for n in (1, 2, 3)]
+        rounds[2]["disposition"] = "replanned"
+        self.assertEqual(self.check({"rounds": rounds}).returncode, 0)
+        rounds[1]["disposition"] = "fixed"
+        self.assertFails(self.check({"rounds": rounds}), "round 2", "disposition")
+
     def test_cap_of_five_needs_the_calling_contract(self):
         rounds = [round_(self.repo, self.base, self.head, [REGRESSION], n) for n in (1, 2, 3, 4)]
         self.assertFails(self.check({"cap": 5, "rounds": rounds}), "cap")

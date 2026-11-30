@@ -36,6 +36,7 @@ that does the job without any screen, and the receipt.
       "id": "transfer-status",
       "surface": "ios",
       "job": "Know whether my money arrived, and what to do if it did not",
+      "reference": "Monzo's transfer status sheet",
       "states": {
         "ideal": { "mockup": "mockups/transfer-status/ideal.png", "notes": "Arrived; amount and time" },
         "empty": { "skip": "A status screen always has a transfer" },
@@ -117,6 +118,17 @@ For `cli`, `ideal` is the successful run, `empty` is "nothing to do or no result
 is progress output. For `api`, `mcp`, and `a2a`, `loading` is the accepted-and-in-progress response.
 A state that cannot occur on a touchpoint gets a `skip` reason.
 
+A touchpoint on an interactive surface that fetches over the network gets `"networked": true`,
+and `check` then also requires three failure states, because every networked build in the
+skill's trial lost data in one of them:
+
+- `error-after-success`: a refresh or lookup fails after one succeeded. The last good data stays
+  on screen with its age ("as of 17:30"), and the failure is a line beside it, not a replacement.
+- `empty-response`: the request succeeds with nothing in it (`[]`, a 200 with no rows). Decide
+  whether that is a real empty or a fault, and never let it overwrite good cached data.
+- `cold-error`: the first load fails with nothing cached. Say it failed and how to retry; never
+  show the real empty state ("You're all caught up") for a load that did not happen.
+
 Every non-skipped `social` state also needs a non-empty `"alt"` (the alt text that ships with that
 asset) and `"copy"` (the words that go out with it: the caption, the forward message for a square,
 the overlay or sticker text for a story, the title and description for a link preview). `check`
@@ -145,7 +157,8 @@ Walk this list for every touchpoint and add the states that apply.
   (the user left; how do they learn it finished?), `timeout`.
 
 **Failure**
-- `error` with a recovery action; `offline`; `rate-limited`; `permission-denied`; `not-found`;
+- `error` with a recovery action; `error-after-success`, `empty-response` and `cold-error` for
+  anything networked (above); `offline`; `rate-limited`; `permission-denied`; `not-found`;
   `conflict` (someone else changed it); `validation` (inline, at the field, on blur or submit);
   `destructive-confirmation`; `undo` window after a destructive action.
 - One state per exit code or error code the touchpoint can return, including the generic internal

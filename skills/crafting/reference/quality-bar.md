@@ -57,7 +57,9 @@ Check each one in the mockups. A demoted option that sits on the first screen an
 Apply each row whose trigger the design contains, and only those. Record each applicable row as
 an entry in the touchpoint's `interactions` in `touchpoints.json`, with `"motion": "none"` and
 `"reduced_motion": "none"` when it has no motion. A row that applies and fails is a P1 on a
-moment of truth, otherwise a P2.
+moment of truth, otherwise a P2. That severity comes from this rule, not from judgement: a row
+that fails is never logged lower. Existing controls of the product that the main task uses
+count, so a menu the task opens fails here even when the product shipped it that way.
 
 | Trigger | The detail |
 | --- | --- |
@@ -79,7 +81,11 @@ Perceived speed is mostly architecture: Linear's sync engine keeps the workspace
 so views need no loading screen *(Linear)*. Give every interaction on an interactive surface a
 `budget` in `touchpoints.json`: a number with a unit for the time from the input to the result
 the person sees, the stages it splits into when it crosses the network, and the network it holds
-on. `design_kit.py check` requires a number and unit (`100 ms`, `1 s`). A budget is set before it
+on. `design_kit.py check` requires a number and unit (`100 ms`, `1 s`). When the work changes an
+existing product, first measure that product's cold load and its main interactions on a fast and
+a throttled network, record them in `research/baseline.md`, and set budgets the architecture can
+meet from there: a 3 s first load on a 4 MB bundle is a design decision to make now, not a miss
+to find at handoff. A budget is set before it
 is measured and never raised afterwards to make a miss pass: record the miss, then fix the stage
 that broke it, or, in a mission, raise a stop when only the owner can accept the slower time.
 
@@ -104,6 +110,13 @@ budget (DevTools Performance panel, `performance.now()` marks, or a clip with ti
 fast and a throttled connection, and record the times next to the budgets in `HANDOFF.md`. A
 budget nobody measured is "not measured", never "met".
 
+Once something runs, set `"build"` in `touchpoints.json` to what runs (a path, URL or commit).
+`design_kit.py check` then requires every interaction on an interactive surface to carry
+`"measured": {"fast": "72 ms", "throttled": "640 ms"}` with `"result": "met"` or `"missed"`, and
+a missed budget to name the stop that accepted it (`"stop"`). An interaction that truly cannot be
+measured, such as a tooltip delay the platform owns, carries `"not_measurable": "<reason>"`
+instead.
+
 ## Motion purpose test
 
 For every animation, name its job from the table in `motion.md`. Nothing moves at rest. During
@@ -117,7 +130,10 @@ Derive the palette the design creates from a few inputs by a stated rule, so the
 balanced and pairs pass contrast by construction. Linear derives about 80 to 90 colours by math
 from three inputs: accent, background and contrast *(Linear)*.
 
-1. Name the inputs. Brand-supplied colours are inputs, kept exact.
+1. Name the inputs. Brand-supplied colours are inputs, kept exact. In a product with its own
+   design system, its existing tokens are inputs too: derive only the tokens the design adds, and
+   still check the contrast of every existing pair the design uses (a primary button at 3.8:1 is
+   a finding, not "existing style").
 2. Write the rule in `DESIGN.md`: for each token, the formula that derives it from the inputs in
    OKLCH (lightness steps from the background toward the text, the accent's chroma capped per
    step, the contrast input scaling the steps).
@@ -128,12 +144,17 @@ from three inputs: accent, background and contrast *(Linear)*.
 
 ## Explore before converging
 
-When a touchpoint has no reference that solves it (a new interaction model), build three to five
-directions as working prototypes in its medium and use each for the main task before choosing:
-Linear built five directions for its code review surface instead of choosing among Figma frames
-*(Linear)*. Record what each attempt taught in `.design/research/explorations.md`. Other
-touchpoints keep the two or three directions in `taste.md`; Inspire and Refine work never
-prototypes directions.
+Every touchpoint on an interactive surface names, in `touchpoints.json`, the reference that
+solves it (`"reference": "Front's inbox"`) or `"none"`. Decide this from research, not from
+convenience: when your own brief says no analogue solves the moment, the answer is `"none"`.
+When it is `"none"` (a new interaction model), build three to five directions as working
+prototypes in its medium and use each for the main task before choosing: Linear built five
+directions for its code review surface instead of choosing among Figma frames *(Linear)*. Record
+each in `.design/research/explorations.md` under its own `## ` heading with a `Main task:` line
+(what you did with it and what happened, with numbers where you can count, such as wrong sends
+out of 20) and what it taught; `design_kit.py check` requires at least three. Other touchpoints
+keep the two or three directions in `taste.md`; Inspire and Refine work never prototypes
+directions.
 
 ## The quality pass
 
@@ -149,6 +170,30 @@ quality fix)*:
    Small things count: a lagging tooltip, an item that jumps, lost focus, an extra step.
 3. Fix what blocks (above), and fix at least one smaller friction in each pass.
 4. List what remains, with its severity, in `HANDOFF.md`.
+
+Once something runs, the pass also has two sections that `design_kit.py check` requires:
+
+- **`## Keyboard and assistive technology`**, with one line each, on every built view and the
+  existing controls the main task uses:
+  - **axe**: axe-core on each built view, light and dark, violations by rule; each one fixed or
+    dismissed with a reason. axe catches a fraction of the problems, so the lines below are
+    checked by hand.
+  - **Focus after** each open, close, submit, cancel, error, advance and delete: where focus
+    lands (never `<body>`), and that Esc returns it to what opened the layer.
+  - **Skip link** and landmarks: the skip link is visible when focused.
+  - **Errors**: linked to their field (`aria-describedby`), announced, and focus moved to them.
+  - **Contrast** of placeholders, disabled controls, input borders and focus rings, in every
+    theme.
+  - **Zoom**: 400% zoom or 320 CSS px reflow, and 200% text, with nothing clipped or covered
+    (sticky bars included), and zoom not blocked (`maximum-scale`).
+  - **Names**: every control's accessible name from the accessibility tree, matching its
+    visible label (WCAG 2.5.3), and announcements for status changes.
+- **`## Interaction details`**: each applicable row of the [detail checklist](#interaction-details),
+  graded pass or fail on the build (not the mockup), with the severity this file gives it and
+  the capture or recording that shows it.
+
+Every claim in the pass, as in `HANDOFF.md`, cites the file that shows it; see the claims audit
+in `SKILL.md`.
 
 In `delivering`, the pass covers the journeys the change touches, with the default budgets above
 when the design set none. The pass finds friction by use; the critic pass still judges cold.
