@@ -217,6 +217,13 @@ them in its ledger. After that the disposition policy decides, never the owner:
   baseline is never outside them: it is removed or raised as a stop (J3).
 - A Nit is fixed or declined and never fails a review.
 
+Record the disposition on the round that reaches the cap: `interrogating-changes` accepts it
+there, so a fix made at the cap is on record. A fix needs a reviewer like any other repair. When
+the contract's review threads are used up, that is stop reason 5: raise it with a checked brief
+and two options (one more reviewer for the delta and gate 2, or leave the milestone unmerged on
+its branch), and never merge the unreviewed fix. Plan the reviewers each milestone needs in the
+contract; a design mission's plan is in `missioning`'s `experience-design` playbook.
+
 Item reviews follow the same policy; an item that reaches its cap again leaves its milestone
 unable to meet its exit criteria. Stop reason 5 applies only when a milestone still cannot
 meet its exit criteria after its items were re-planned and split.

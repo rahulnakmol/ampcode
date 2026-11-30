@@ -92,6 +92,7 @@ class Coverage(unittest.TestCase):
             states["dark"] = {"mockup": "mockups/missing.png"}
             del states["narrow"]
             touchpoint = {"id": "pricing-page", "surface": "web", "job": "Choose a plan", "states": states,
+                          "reference": "Linear pricing page",
                           "interactions": [{"id": "toggle", "trigger": "click", "feedback": "slides",
                                             "motion": "quick", "budget": "100 ms to the new price"}]}
             path = design / "touchpoints.json"
@@ -167,6 +168,143 @@ class Coverage(unittest.TestCase):
             states["vertical"]["copy"] = "Swipe up to register"
             path.write_text(json.dumps(data))
             self.assertEqual(run(work, "check").returncode, 0)
+
+    def workspace(self, work):
+        """A web workspace that passes check before any build exists."""
+        self.assertEqual(run(work, "init", "--surfaces", "web").returncode, 0)
+        design = work / ".design"
+        (design / "mockups" / "s.png").write_bytes(b"png")
+        (design / "critique").mkdir()
+        (design / "critique" / "1-critic.md").write_text("Verdict: ship\n")
+        (design / "quality-pass.md").write_text("# Quality pass\n")
+        touchpoint = {"id": "inbox", "surface": "web", "job": "Clear the queue", "reference": "Front inbox",
+                      "states": {state: {"mockup": "mockups/s.png"} for state in design_kit.required_states("web")},
+                      "interactions": [{"id": "next", "trigger": "Alt+J", "feedback": "row moves",
+                                        "motion": "none", "reduced_motion": "none",
+                                        "budget": "100 ms from cache"}]}
+        data = {"surfaces": ["web"], "journeys": [], "touchpoints": [touchpoint]}
+        self.save(work, data)
+        self.assertEqual(run(work, "check").returncode, 0, run(work, "check").stdout)
+        return data
+
+    def save(self, work, data):
+        (work / ".design" / "touchpoints.json").write_text(json.dumps(data))
+
+    def gaps(self, work, command="check"):
+        return [line for line in run(work, command).stdout.splitlines() if line.startswith("gap:")]
+
+    def test_networked_touchpoints_need_the_failure_after_success_states(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            data = self.workspace(work)
+            data["touchpoints"][0]["networked"] = True
+            self.save(work, data)
+            self.assertEqual(self.gaps(work), [f"gap: inbox: missing required state {s!r} (mock it or add a skip reason)"
+                                               for s in design_kit.NETWORK_STATES])
+            data["touchpoints"][0]["surface"] = "email"  # not interactive: no network states
+            data["surfaces"] = ["email"]
+            self.save(work, data)
+            self.assertFalse([g for g in self.gaps(work) if "error-after-success" in g])
+
+    def test_no_solving_reference_needs_three_prototypes_used_for_the_main_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            data = self.workspace(work)
+            del data["touchpoints"][0]["reference"]
+            self.save(work, data)
+            self.assertEqual(self.gaps(work), ['gap: inbox: needs "reference": the reference that solves it, or "none"'])
+            data["touchpoints"][0]["reference"] = "None"
+            self.save(work, data)
+            self.assertIn("save research/explorations.md", self.gaps(work)[0])
+            explorations = work / ".design" / "research" / "explorations.md"
+            sections = "".join(f"## {d}\nMain task: triage ten rows\nTaught: something\n\n" for d in "AB")
+            explorations.write_text(sections + "## C\nNot walked yet\n")
+            self.assertEqual(self.gaps(work), ["gap: research/explorations.md: 2 prototypes with a 'Main task:' "
+                                               "line; use at least 3 for the main task"])
+            explorations.write_text(sections + "## C\nmain task: triage ten rows\n")
+            self.assertEqual(self.gaps(work), [])
+
+    def test_a_build_needs_every_budget_measured_and_the_build_checks_in_the_quality_pass(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            data = self.workspace(work)
+            data["build"] = "app/ at commit 01e2ade"
+            self.save(work, data)
+            gaps = self.gaps(work)
+            self.assertIn('gap: inbox: interaction next needs "measured": {"fast": ..., "throttled": ...} '
+                          'or a "not_measurable" reason', gaps)
+            self.assertTrue(any("missing '## Keyboard and assistive technology'" in g for g in gaps), gaps)
+            self.assertTrue(any("missing '## Interaction details'" in g for g in gaps), gaps)
+
+            interaction = data["touchpoints"][0]["interactions"][0]
+            interaction.update(measured={"fast": "72 ms", "throttled": "slow"}, result="missed")
+            at = ("## Keyboard and assistive technology\naxe: 0 on 4 views\n"
+                  "Focus after each action: on the next row\nSkip link: visible\nErrors: announced\n"
+                  "Contrast: placeholders 5.1:1\n")
+            details = "## Interaction details\n- Picker: pass (`captures/picker.png`)\n"
+            quality_pass = work / ".design" / "quality-pass.md"
+            quality_pass.write_text(f"# Quality pass\n\n{at}\n{details}")
+            (work / "captures").mkdir()
+            (work / "captures" / "picker.png").write_bytes(b"png")
+            self.save(work, data)
+            self.assertEqual(self.gaps(work), [
+                "gap: inbox: interaction next: measured.throttled needs a number and unit",
+                "gap: inbox: interaction next: a missed budget blocks handoff; fix it or name the stop "
+                "that accepted it (\"stop\")",
+                "gap: quality-pass.md Keyboard and assistive technology: no line for 'zoom'",
+                "gap: quality-pass.md Keyboard and assistive technology: no line for 'names'"])
+
+            interaction["measured"]["throttled"] = "4.9 s"
+            interaction["stop"] = "mission/briefs/stop-s2.md"
+            at += "Zoom: 400% reflows\nNames: every control named\n"
+            quality_pass.write_text(f"# Quality pass\n\n{at}\n{details}")
+            self.save(work, data)
+            self.assertEqual(len(self.gaps(work)), 1)
+            self.assertIn("cites no file", self.gaps(work)[0])  # "every" needs a source
+            quality_pass.write_text(f"# Quality pass\n\n{at}(`checks/names.txt`)\n\n{details}")
+            (work / "checks").mkdir()
+            (work / "checks" / "names.txt").write_text("ok\n")
+            self.assertEqual(self.gaps(work), [])
+            del interaction["measured"], interaction["result"]
+            interaction["not_measurable"] = "Chatwoot's own tooltip delay"
+            self.save(work, data)
+            self.assertEqual(self.gaps(work), [])
+
+    def test_claims_audit_needs_an_existing_source_for_every_strong_claim(self):
+        handoff = (
+            "# Handoff\n\n"
+            "## Budgets\n"
+            "| Interaction | Budget | Result |\n| --- | --- | --- |\n"
+            "| next | 100 ms | met |\n\nSource: `checks/budgets.json`.\n\n"
+            "- Every state was compared with its capture.\n"
+            "- Unit tests passed (`checks/unit.txt`).\n"
+            "- Gate 2 was independent, see [the ledger](reviews/gate2.json#round-1).\n"
+            "- The tray opens from the pill.\n\n"
+            "```\nall tests passed\n```\n"
+            "No P0 or P1 is open\n(`quality-pass.md`).\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            design = work / ".design"
+            design.mkdir()
+            (design / "HANDOFF.md").write_text(handoff)
+            (design / "quality-pass.md").write_text("Open: none.\n")
+            (work / "checks").mkdir()
+            (work / "checks" / "unit.txt").write_text("36 pass\n")
+            result = run(work, "claims")
+            self.assertEqual(result.returncode, 1)
+            gaps = self.gaps(work, "claims")
+            self.assertEqual(len(gaps), 3, gaps)
+            self.assertTrue(gaps[0].startswith("gap: HANDOFF.md: claim cites no file: '| Interaction"), gaps)
+            self.assertTrue(gaps[1].startswith("gap: HANDOFF.md: claim cites no file: '- Every state"), gaps)
+            self.assertTrue(gaps[2].startswith("gap: HANDOFF.md: cited reviews/gate2.json does not exist"), gaps)
+            (work / "reviews").mkdir()
+            (work / "reviews" / "gate2.json").write_text("{}")
+            (design / "HANDOFF.md").write_text(handoff.replace("| next | 100 ms | met |",
+                                                               "| next | 100 ms | met (`checks/unit.txt`) |")
+                                               .replace("its capture.", "its capture (`captures/`)."))
+            (work / "captures").mkdir()
+            result = run(work, "claims")
+            self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_check_requires_a_complete_angle_section_when_a_brief_exists(self):
         angles = "\n".join(f"- angle {n} (truth 3, distance 3, feasibility 3)" for n in range(7))

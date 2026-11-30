@@ -17,7 +17,9 @@ Tools supply evidence, not taste. Every choice traces to the need, a reference, 
 medium's convention.
 
 **Floor and ceiling.** `design_kit.py` guards the floor: state coverage, alt text, tool contracts,
-interaction time budgets, a quality-pass file, the critic pass, and the shape of the reply. Spend your attention on the ceiling: the angle that
+interaction time budgets and, once something runs, their measurements, a quality-pass file with
+its keyboard and assistive-technology checks, the claims in the handoff, the critic pass, and the
+shape of the reply. Spend your attention on the ceiling: the angle that
 makes this matter, the moment a person (or an agent) would tell someone about, and the finish that
 carries it through every state. Competent and complete is the starting line, not the goal.
 
@@ -101,7 +103,8 @@ K="python3 <this skill directory>/scripts/design_kit.py"
 $K init --surfaces web,ios,mcp,email      # creates .design/ files that do not exist yet
 $K log --tool parallel-task.createDeepResearch --processor pro --note "..."   # before a paid call
 $K spend                                  # spend so far against the budget
-$K check                                  # gate: journeys, states, alt text, Angle, time budgets, quality pass, critic
+$K check                                  # gate: journeys, states, alt text, Angle, budgets, references, quality pass, critic; once "build" is set, measurements and claims too
+$K claims                                 # gate: every strong claim in HANDOFF.md, quality-pass.md and reply.md cites a file that exists
 $K tools .design/mcp/tools.json           # gate for MCP: "Not for" clauses, inputSchema, all four hints
 $K reply .design/reply.md                 # gate for the reply: at most three questions, each recommended
 ```
@@ -132,7 +135,8 @@ Follow [reference/discovery.md](reference/discovery.md):
    one "yes".
 6. **Validate risky assumptions.** If the need rests on an assumption that would change the design,
    propose the cheapest test from `user-research.md` before high-fidelity work.
-7. Write `.design/BRIEF.md` with the Need section, answers, labelled assumptions, and non-goals. In
+7. Write `.design/BRIEF.md` with the Need section, answers, labelled assumptions, non-goals, and
+   the Owner asks list from `discovery.md` (everything the owner named, in or out, with why). In
    Craft mode confirm it with the user before phase 4; if they said "just do it", proceed.
 
 ## 2. Find the angle
@@ -157,7 +161,10 @@ surfaces, moments of truth), then every touchpoint with its job, then every requ
 states the job implies. A state left out needs `"skip": "<reason>"`. Build edge states by
 construction, using the catalog in `states.md`: one state per error code or exit code in the
 contract, a cold start for anything that reports on data over time, mixed membership for lists and
-groups, and stress states (longest copy, largest numbers) checked against the real bounds. Name each
+groups, and stress states (longest copy, largest numbers) checked against the real bounds. Mark a
+touchpoint that fetches over the network `"networked": true`; it then needs the three failure
+states in `states.md` (`error-after-success`, `empty-response`, `cold-error`). Give each
+interactive touchpoint a `"reference"`: the product that already solves it, or `"none"`. Name each
 touchpoint's micro-interactions, including every row of the interaction-detail checklist in
 [reference/quality-bar.md](reference/quality-bar.md) whose trigger it contains, and give each
 on an interactive surface a time `budget` (input to visible result); specify them in phase 6. Include touchpoints outside the main product: store
@@ -194,10 +201,11 @@ unless asked.
 Propose two or three **named directions**, each a different way to express the angle, following
 the direction rules in `taste.md`; every direction's lo-fi frame shows the same moment of truth on
 the platform's real chrome. Render the board, inspect each section, and let the user choose or mix;
-in autonomous runs pick one and justify it against the need and audience. When a touchpoint
-has no reference that solves it (a new interaction model), build three to five directions as
-working prototypes and use each for the main task before choosing (`quality-bar.md`); not in
-Inspire or Refine work.
+in autonomous runs pick one and justify it against the need and audience. When a touchpoint's
+`"reference"` is `"none"` (a new interaction model), build three to five directions as working
+prototypes and use each for the main task before choosing, recorded in
+`research/explorations.md` (`quality-bar.md`; `check` requires three); not in Inspire or Refine
+work.
 
 ## 6. System
 
@@ -262,6 +270,9 @@ For each touchpoint, at most three rounds:
    real data, by pointer and by keyboard on a throttled network with the budgets measured once a
    prototype runs, or state by state through the mockups before that. Save it as
    `.design/quality-pass.md`. P0 and P1 frictions and missed measured budgets block handoff.
+   Once something runs, set `"build"` in `touchpoints.json`, record each budget's measured times,
+   and add the "Keyboard and assistive technology" and "Interaction details" sections, graded on
+   the build, not the mockups.
 
 Self-critique is biased toward approval, so every UX or UI deliverable then gets **the critic
 pass** in [reference/critic.md](reference/critic.md): the Critic, a principal product designer and
@@ -276,7 +287,9 @@ usability test for the moments of truth before launch.
 
 ## 9. Handoff
 
-Run `$K check` and fix every gap. Write `.design/HANDOFF.md`: per journey and touchpoint, the states
+Run `$K check` and fix every gap. Write `.design/HANDOFF.md` last, after the last fix to the
+product, and rewrite it after any later fix: a handoff written before the build's final
+repairs describes a product that no longer exists. Per journey and touchpoint, give the states
 with mockup links, layout in tokens, copy, interaction and motion specs per platform, each budget with its measured time (or "not measured"), accessibility
 notes, the agent contract (accessible names, URLs and deep links, CLI `--json` shapes, exit codes,
 tool schemas and errors), production specs for physical and media pieces (sizes, bleed, color, file
@@ -294,7 +307,11 @@ replying, check:
 
 - Every "verified", "tested", "every", "all", or "none" claim points to a saved artifact (capture,
   transcript, measurement key, script output) that shows it. Re-open that artifact now. If it does
-  not show the claim, fix the work or soften the claim.
+  not show the claim, fix the work or soften the claim. Run `$K claims`: it lists every claim in
+  `HANDOFF.md`, `quality-pass.md` and `reply.md` that cites no file, or a file that does not
+  exist (paths are relative to the project root or `.design/`; `check` runs it once a build is
+  set). It cannot tell whether the file shows the claim; re-opening it is still your job. A
+  cited file must be the latest run, not an older one with the same name.
 - Every principle in `DESIGN.md` (for example "every failure names what still works") holds in
   every state: search the mockups and transcripts for it.
 - Every sentence the design shows is true for the data in that state, including after the key

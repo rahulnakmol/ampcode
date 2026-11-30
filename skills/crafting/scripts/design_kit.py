@@ -7,7 +7,13 @@ Commands (run from the project root; --dir defaults to .design):
   spend                        show research spend against the budget
   check                        verify journeys, that every touchpoint has every required state, the
                                Angle section of BRIEF.md, a numeric budget on every interaction of an
-                               interactive surface, a quality-pass file, and a critic pass (exit 1 on gaps)
+                               interactive surface, a solving reference (or explorations) per
+                               interactive touchpoint, a quality-pass file, and a critic pass; once
+                               touchpoints.json names a "build", also a measurement for every budget,
+                               the build sections of the quality pass, and the claims audit (exit 1 on gaps)
+  claims                       audit HANDOFF.md, quality-pass.md and reply.md: every line that claims
+                               "every", "met", "measured", "verified", "tested", "passes",
+                               "independent" or "no P0/P1" cites a file that exists (exit 1 on gaps)
   tools PATH                   lint an MCP tool list: each tool has a description with a "Not for"
                                clause, an inputSchema, and all four annotation hints (exit 1 on gaps)
   reply PATH                   lint a reply draft: at most three questions, one decision each, each
@@ -72,6 +78,16 @@ INTERACTION_FIELDS = ("trigger", "feedback", "motion", "reduced_motion")
 INTERACTIVE_SURFACES = ("cli", "tui", "web", "ios", "android", "macos", "windows", "watch", "tv", "car",
                         "spatial", "kiosk", "device", "chat", "voice")
 BUDGET = re.compile(r"\d+(\.\d+)?\s*(ms|s|sec|seconds?|min|minutes?)\b")
+# A touchpoint that fetches over the network also designs what happens when a fetch fails after one
+# succeeded, when it succeeds with nothing in it, and when it fails with nothing cached
+# (reference/states.md, "Failure").
+NETWORK_STATES = ("error-after-success", "empty-response", "cold-error")
+RESULTS = ("met", "missed")
+# Once something runs, the quality pass records these build checks (reference/quality-bar.md).
+AT_SECTION = "## Keyboard and assistive technology"
+AT_CHECKS = ("axe", "focus after", "skip link", "errors", "contrast", "zoom", "names")
+DETAILS_SECTION = "## Interaction details"
+MIN_EXPLORATIONS = 3
 
 # Parallel Task API, USD per run (docs.parallel.ai pricing, 2026-10-24). "-fast" variants cost the same.
 TASK_PRICES = {"lite": 0.005, "base": 0.01, "core": 0.025, "core2x": 0.05, "pro": 0.10,
@@ -216,9 +232,61 @@ PUBLISHED_SURFACES = ("social",)
 PUBLISHED_FIELDS = (("alt", "alt text"), ("copy", "post copy"))
 
 
+def check_measured(tid, name, interaction):
+    """Once a build runs, every budget has a fast and a throttled time and a result, or a reason."""
+    if str(interaction.get("not_measurable", "")).strip():
+        return []
+    where = f"{tid}: interaction {name}"
+    measured = interaction.get("measured")
+    if not isinstance(measured, dict):
+        return [f"{where} needs \"measured\": {{\"fast\": ..., \"throttled\": ...}} or a \"not_measurable\" reason"]
+    gaps = [f"{where}: measured.{net} needs a number and unit" for net in ("fast", "throttled")
+            if not BUDGET.search(str(measured.get(net, "")))]
+    result = interaction.get("result")
+    if result not in RESULTS:
+        gaps.append(f"{where}: result must be one of {', '.join(RESULTS)}")
+    elif result == "missed" and not str(interaction.get("stop", "")).strip():
+        gaps.append(f"{where}: a missed budget blocks handoff; fix it or name the stop that accepted it (\"stop\")")
+    return gaps
+
+
+def section(text, heading):
+    if heading not in text:
+        return None
+    return text.split(heading, 1)[1].split("\n## ", 1)[0]
+
+
+def check_quality_pass_build(text):
+    gaps = []
+    at = section(text, AT_SECTION)
+    if at is None:
+        gaps.append(f"quality-pass.md: missing '{AT_SECTION}' for the build (see reference/quality-bar.md)")
+    else:
+        gaps.extend(f"quality-pass.md {AT_SECTION[3:]}: no line for {check!r}" for check in AT_CHECKS
+                    if check not in at.lower())
+    if section(text, DETAILS_SECTION) is None:
+        gaps.append(f"quality-pass.md: missing '{DETAILS_SECTION}', each applicable row graded on the build")
+    return gaps
+
+
+def check_explorations(root):
+    path = root / "research" / "explorations.md"
+    if not path.is_file():
+        return [f"a touchpoint has reference \"none\": save research/explorations.md with at least "
+                f"{MIN_EXPLORATIONS} working prototypes (see reference/quality-bar.md)"]
+    parts = re.split(r"^## ", path.read_text(), flags=re.MULTILINE)[1:]
+    used = [part for part in parts if re.search(r"^Main task:", part, re.MULTILINE | re.IGNORECASE)]
+    if len(used) < MIN_EXPLORATIONS:
+        return [f"research/explorations.md: {len(used)} prototypes with a 'Main task:' line; "
+                f"use at least {MIN_EXPLORATIONS} for the main task"]
+    return []
+
+
 def check_touchpoints(root):
     data = read_json(root / "touchpoints.json")
     gaps = []
+    built = bool(str(data.get("build", "")).strip())
+    unsolved = False
     surfaces = data.get("surfaces", [])
     for surface in surfaces:
         if surface not in SURFACES:
@@ -243,7 +311,16 @@ def check_touchpoints(root):
         if not str(touchpoint.get("job", "")).strip():
             gaps.append(f"{tid}: missing job")
         states = touchpoint.get("states", {})
-        for state in required_states(surface):
+        interactive = surface in INTERACTIVE_SURFACES
+        if interactive:
+            reference = str(touchpoint.get("reference", "")).strip()
+            if not reference:
+                gaps.append(f"{tid}: needs \"reference\": the reference that solves it, or \"none\"")
+            unsolved = unsolved or reference.lower() == "none"
+        required = required_states(surface)
+        if interactive and touchpoint.get("networked"):
+            required += NETWORK_STATES
+        for state in required:
             if state not in states:
                 gaps.append(f"{tid}: missing required state {state!r} (mock it or add a skip reason)")
         for state, spec in states.items():
@@ -265,8 +342,10 @@ def check_touchpoints(root):
             for field in INTERACTION_FIELDS:
                 if not str(interaction.get(field, "")).strip():
                     gaps.append(f"{tid}: interaction {name} is missing {field}")
-            if surface in INTERACTIVE_SURFACES and not BUDGET.search(str(interaction.get("budget", ""))):
+            if interactive and not BUDGET.search(str(interaction.get("budget", ""))):
                 gaps.append(f"{tid}: interaction {name} needs a budget with a number and unit (\"100 ms\")")
+            if interactive and built:
+                gaps.extend(check_measured(tid, name, interaction))
     for surface in surfaces:
         if surface in SURFACES and not any(t.get("surface") == surface for t in touchpoints):
             gaps.append(f"surface {surface} has no touchpoints")
@@ -284,13 +363,89 @@ def check_touchpoints(root):
     brief = root / "BRIEF.md"
     if brief.is_file():
         gaps.extend(check_angle(brief.read_text()))
+    if unsolved:
+        gaps.extend(check_explorations(root))
     interactive = any(t.get("interactions") and t.get("surface") in INTERACTIVE_SURFACES for t in touchpoints)
-    if interactive and not (root / "quality-pass.md").is_file():
+    quality_pass = root / "quality-pass.md"
+    if interactive and not quality_pass.is_file():
         gaps.append("no quality pass: save .design/quality-pass.md (see reference/quality-bar.md)")
+    elif interactive and built:
+        gaps.extend(check_quality_pass_build(quality_pass.read_text()))
+    if built:
+        gaps.extend(audit_claims(root))
     if touchpoints and not has_critic_pass(root):
         gaps.append("no critic pass: save .design/critique/<round>-critic.md with a 'Verdict:' line "
                     "(see reference/critic.md)")
     return gaps, len(touchpoints), covered, skipped
+
+
+CLAIM_FILES = ("HANDOFF.md", "quality-pass.md", "reply.md")
+CLAIM = re.compile(r"\b(every|met|measured|verified|tested|pass(es|ed)?|independent(ly)?|no P[01])\b",
+                   re.IGNORECASE)
+CITATION = re.compile(r"`([^`\s]+)`|\]\(([^)\s]+)\)")
+
+
+def claim_blocks(text):
+    """Paragraphs, list items (with continuation lines) and whole tables; headings and code skipped."""
+    blocks, current, kind, fenced = [], None, None, False
+    for line in text.splitlines():
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            fenced, current = not fenced, None
+            continue
+        if fenced or not stripped or stripped.startswith("#"):
+            current = None
+            continue
+        if stripped.startswith("|"):
+            new_kind = "table"
+        elif re.match(r"^(?:[-*]|\d+[.)])\s+\S", stripped):
+            new_kind = "item"
+        else:
+            new_kind = "text"
+        continues = current is not None and (new_kind == kind or (kind == "item" and new_kind == "text"
+                                                                   and line.startswith((" ", "\t"))))
+        if continues and not (new_kind == "item" and kind == "item"):
+            current.append(stripped)
+        else:
+            current, kind = [stripped], new_kind
+            blocks.append(current)
+    return [" ".join(block) for block in blocks]
+
+
+def cited_paths(block):
+    for match in CITATION.finditer(block):
+        target = (match.group(1) or match.group(2)).split("#", 1)[0]
+        if target.startswith(("http://", "https://")):
+            yield target, True
+        elif "/" in target or re.search(r"\.[A-Za-z0-9]{1,5}$", target):
+            yield target, None
+
+
+def audit_claims(root):
+    gaps = []
+    for name in CLAIM_FILES:
+        path = root / name
+        if not path.is_file():
+            continue
+        for block in claim_blocks(path.read_text()):
+            if not CLAIM.search(block):
+                continue
+            excerpt = block[:70]
+            paths = list(cited_paths(block))
+            if not paths:
+                gaps.append(f"{name}: claim cites no file: {excerpt!r}")
+            for target, is_url in paths:
+                if not is_url and not any((base / target).exists() for base in (root, root.parent)):
+                    gaps.append(f"{name}: cited {target} does not exist: {excerpt!r}")
+    return gaps
+
+
+def cmd_claims(args):
+    gaps = audit_claims(Path(args.dir))
+    for gap in gaps:
+        print(f"gap: {gap}")
+    print(f"{len(gaps)} gaps")
+    sys.exit(1 if gaps else 0)
 
 
 def cmd_check(args):
@@ -392,6 +547,9 @@ def main(argv=None):
 
     check = commands.add_parser("check", help="verify state coverage; exit 1 on gaps")
     check.set_defaults(func=cmd_check)
+
+    claims = commands.add_parser("claims", help="audit claims in the handoff files; exit 1 on gaps")
+    claims.set_defaults(func=cmd_claims)
 
     tools = commands.add_parser("tools", help="lint an MCP tool list; exit 1 on gaps")
     tools.add_argument("path", help="tools.json: a list of tools or an object with a tools list")

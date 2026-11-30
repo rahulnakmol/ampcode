@@ -95,6 +95,11 @@ Design-worthy bar: <idea, signature interaction, delight, inclusive detail>
 Evidence: <what is known, from where; what is assumed and how it will be tested>
 ```
 
+Then add an **Owner asks** list: every capability, option or constraint the owner or the brief
+named (split charging, a second child, an SLA timer), each marked in or out with the reason. A
+kickoff brief shows this list, so an approval covers what was left out and why, not only what is
+in. Cutting something the owner named is a decision for them, never a quiet default.
+
 Each claim is evidence, a labelled assumption, or a decision by the user. This includes the
 reasons you give for rejecting a shape ("dashboards get checked once" is an assumption unless you
 have data). If a law's obligations start after launch, say so and explain why the design complies

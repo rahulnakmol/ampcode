@@ -82,7 +82,7 @@ the new head, so rules L3 to L5 check it there.
 | L5 | A `regression` whose quoted lines at head the change did not touch, or a `pre-existing` finding whose lines it did. Touched lines come from `git diff -U0 -M <base>...<head>` (from the merge-base): added lines, and the lines on both sides of a deletion. A copied line is a regression where it was added |
 | L6 | A reused ID whose `problem`, `lens`, `severity` or `origin` changed, or an ID twice in one round |
 | L7 | A `declined` finding that is not a Nit, unless it is pre-existing and names where it is `filed` |
-| L8 | A failed round past the cap without a `disposition` of `fixed`, `replanned` or `filed`; any other disposition value; or a disposition on a round that is not a failed round past the cap |
+| L8 | A failed round past the cap without a `disposition` of `fixed`, `replanned` or `filed`; any other disposition value; or a disposition on a round that is not a failed round at or past the cap (the failed round that reaches the cap may carry one) |
 | L9 | A `fixed` entry on the same `patch_id` as the round where that ID was last open: a fix needs a new patch |
 
 A round **fails** when, after it, a Blocker or Major is open.

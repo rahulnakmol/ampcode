@@ -234,8 +234,8 @@ def check(ledger, repo):
             add("L8", f"round {index}: disposition {disposition!r} is not one of {', '.join(DISPOSITIONS)}")
         failing = bool(blocking(latest(rounds, index)))
         failed += failing
-        if disposition is not None and not (failing and failed > cap):
-            add("L8", f"round {index}: a disposition belongs only on a failed round past the cap of {cap}; remove it")
+        if disposition is not None and not (failing and failed >= cap):
+            add("L8", f"round {index}: a disposition belongs only on a failed round at or past the cap of {cap}; remove it")
         if failing:
             if failed > cap and disposition not in DISPOSITIONS:
                 add("L8", f"round {index}: failed round {failed} is past the cap of {cap}; record the disposition (fixed, replanned or filed) the calling contract's disposition policy gave, or the owner's decision without a contract")

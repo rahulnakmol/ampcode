@@ -77,7 +77,12 @@ handoff:
    Insights for Windows, as available. Automated tools catch only part of the issues; never stop here.
 3. **Manual checks**: keyboard-only walk of every journey; screen reader walk of every journey
    (VoiceOver, TalkBack, NVDA or Narrator); zoom to 400% and largest text size; Reduce Motion and
-   high contrast; color-blindness simulation; read the copy for plain language.
+   high contrast; color-blindness simulation; read the copy for plain language. On a built
+   product, record the checklist under "Keyboard and assistive technology" in
+   `.design/quality-pass.md` (`quality-bar.md` lists its lines: focus after every action, skip
+   link, errors, contrast of placeholders and borders, zoom, names). A clean axe run is not a
+   pass: in the skill's trial, two builds with zero axe violations still lost focus, hid the
+   skip link and left errors unannounced.
 4. **Assistive-technology scripts**: for each journey, write the expected announcements and focus
    moves, then compare with what actually happened.
 5. **Record findings** in `.design/research/accessibility-audit.md`. Every finding, P0 to P3, has all
