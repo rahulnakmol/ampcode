@@ -14,7 +14,7 @@ the skill explicitly when you want it, and ask Amp which skill it is using if un
 | Start, run or close any kind of mission with one charter and sign-off log | **missioning** | start a mission, mission charter, open questions and defaults, record or audit approvals, which playbook | Charter, gate ledger and decision trail checked by `ledger_check.py`; one kickoff approval; the playbook's steps in your todo list; a close-out audit |
 | Make an idea or requirement concrete | **grilling** | grill me, clarify requirements, pressure-test, pre-mortem, spec this out, write a PRD | Confirmed brief, acceptance criteria, risks, plan and handoff prompt |
 | Design how a person or agent experiences something | **crafting** | design, redesign, craft, prototype, mock up, polish, critique, accessibility audit, user flow | Journeys, states, design direction, mockups/specification and critique |
-| Deliver a substantial software outcome | **delivering** | use delivering, deliver this feature, execute this approved brief, resume this mission | One contract approved once at kickoff; milestones merged into `dev` after tests, CI and two fresh reviews; checkpoint and close-out reports |
+| Deliver a substantial software outcome | **delivering** | use delivering, deliver this feature, execute this approved brief, resume this mission | One contract approved once at kickoff; milestones merged into `dev` after local end-to-end evidence per package, a pure-core check, CI and two fresh reviews on another model; checkpoint and close-out reports |
 | Review a document with fresh eyes | **goldfishing** | fresh-eyes review, Goldfish review, can a newcomer follow this, novice-reader test | Findings with location, severity and smallest fix; a review record |
 | Write a sign-off a non-technical approver understands | **briefing-decisions** | decision brief, approval summary, sign-off text, executive sign-off | A checked plain-English brief with risks, exclusions, undo steps and a technical record |
 | Turn public YouTube research into an original article | **distill** | distill this video, distill these videos, write a whitepaper from these videos | Original evidence-backed article, research brief and supported offline package |
@@ -42,9 +42,9 @@ the skill explicitly when you want it, and ask Amp which skill it is using if un
 
 The planning skills are covered in [Mission-driven planning](mission-driven-planning.md);
 the six enterprise consulting skills are covered in [Start a Blueprinting engagement](blueprinting.md).
-Source availability and publication to your own Amp account are separate. Archi, Darci and Opsci are
-[advisory modes/tools](advisory-team.md); Swift, Weave and Prime are execution modes,
-not skills. Selecting a mode does not select a workflow or start a mission.
+Source availability and publication to your own Amp account are separate. Swift, Weave and Prime
+are execution modes, not skills; each runs its work as a mission through `missioning`. The Archi,
+Darci and Opsci advisory modes were retired: use `architecting` and `investigating-incidents`.
 
 ## Grilling: make the ask executable
 
@@ -129,8 +129,9 @@ Do not release or deploy.
 ```
 
 **How it runs:** one contract, a readiness preflight, one approval at kickoff. Then milestones
-run on their own: items test-first in child threads or subagents, two fresh reviews per
-milestone, a squash merge into `dev` when the gates pass, and a checkpoint report that asks
+run on their own: items test-first in child threads or subagents, end-to-end tests run locally
+for each changed package before any pull request, two fresh reviews per milestone on a model that
+wrote none of it, a squash merge into `dev` when the gates pass, and a checkpoint report that asks
 nothing. After kickoff it asks you only when:
 
 1. Change to the baseline: a criterion, scope item or design decision is wrong or conflicts, and no reading inside the contract works.
@@ -222,7 +223,9 @@ software delivery, campaigns and research, UX and UI design, code and security r
 infrastructure and DevSecOps, product and SaaS assessment) list the steps, human gates and
 Definition of Done; only the chosen one is loaded. `blueprinting`, `planning`, `delivering` and
 `crafting` stay the conductors their playbooks call. Skills planned for later waves are marked
-*planned* with a manual fallback.
+*planned* with a manual fallback. [Missions you can run](missions/README.md) explains each
+mission type: when to use it, how to start it, the skills it runs in order, what it delivers and
+its Definition of Done.
 
 **Use when:** you start or resume a mission of any kind, want one place that shows who approved
 what and on which brief, or work on Claude Code or Copilot where no owner dialog exists.
@@ -278,7 +281,7 @@ retell each speaker. Missing or unchecked evidence is visibly incomplete.
 or “fully automatic” transcription promises. No transcription provider adapter is
 selected; normalized transcripts and required audio checks must be supplied/performed.
 PDF needs a supported local browser; live Azure archival remains separately authorized
-and unqualified. See [current capability limits](../README.md#distill).
+and unqualified. See [current capability limits](../skills/distill/SKILL.md#what-works-today-and-what-does-not).
 
 **Next:** review the argument and evidence before publication or archival.
 [Skill instructions](../skills/distill/SKILL.md).
@@ -338,8 +341,8 @@ preview/confirmation boundary, domain choices, resume prompt and current limits.
 ## Engineering, security and operations
 
 - **architecting:** "Use architecting to design the webhook delivery service in `services/hooks`:
-  contracts, ADRs and NFRs with numbers." It runs `scripts/design_check.py` on the design. In the
-  read-only Archi or Darci mode it gives you the command and marks the check "not run".
+  contracts, ADRs and NFRs with numbers." It runs `scripts/design_check.py` on the design. Without
+  a shell it gives you the command and marks the check "not run".
 - **interrogating-changes:** "Use interrogating-changes on `origin/dev...HEAD` (from the merge-base), with
   the acceptance criteria in `docs/brief.md`." A fresh reviewer gets the diff and the criteria,
   never the author's claims. `scripts/review_ledger.py verdict` ties the verdict to the patch, and
@@ -367,7 +370,7 @@ preview/confirmation boundary, domain choices, resume prompt and current limits.
   `check --release` fails while any alert has no firing evidence from outside production.
 - **investigating-incidents:** "Use investigating-incidents: checkout errors rose after this
   morning's release." It works read-only from the evidence you give it; `scripts/pir_check.py
-  check` validates the review and `bugs` files its actions in a `grooming` backlog. Opsci uses it.
+  check` validates the review and `bugs` files its actions in a `grooming` backlog.
 - **steering:** "Use steering for this week's review of the close initiative." `scripts/flow.py`
   measures flow and forecasts from `flow.json` or a `gh issue list --json` export;
   `scripts/raid_check.py` checks the log and the status. It writes to no tracker.
@@ -385,7 +388,8 @@ preview/confirmation boundary, domain choices, resume prompt and current limits.
 - **“The backlog is agreed; build the software stories.”** Hand ready stories to
   delivering; the backlog's acceptance criteria become its expectations.
 - **“Run a security review / product assessment / infrastructure change.”** Start with
-  missioning; its playbook names the steps, the sign-offs and what is not built yet.
+  missioning; its playbook names the steps, the sign-offs and what is not built yet. See
+  [Missions you can run](missions/README.md).
 - **“Fix this typo.”** Use a normal Amp request. A mission is disproportionate.
 
 Skills must be installed to be loaded. Ask Amp to check availability and reload existing
