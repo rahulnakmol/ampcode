@@ -13,6 +13,7 @@ Personal Plugins and Personal Skills repositories; cloning this one installs not
 
 | You want to | Read |
 | --- | --- |
+| Learn how to work with Amp from intent to outcome: start, steer, approve, and a primer for each type of work | [Quick start](./docs/quick-start.md) |
 | Run a piece of work end to end: software, planning, transformation, design, review, infrastructure, assessment, campaigns | [Missions you can run](./docs/missions/README.md) |
 | Pick one skill for a task and copy a prompt for it | [Using the skills](./docs/using-skills.md) |
 | Build software from an idea or requirement | [Mission-driven development](./docs/mission-driven-development.md), then the [mission-control reference](./docs/mission-control.md) |
