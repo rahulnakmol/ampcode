@@ -6,6 +6,9 @@ which loads one playbook. The playbook says which skills run, in what order, whi
 decide and when the mission is done. Use a mission for substantial work. For a typo or a
 one-line question, a normal Amp request is enough.
 
+New to missions? Start with the [Quick start](../quick-start.md): how to start, steer and
+approve, with a short primer for each mission type.
+
 ## Pick a mission
 
 | Mission | Use it when you want | It delivers | Guide |
