@@ -9,6 +9,11 @@ One JSON file per review. Each round adds an entry to `rounds`; earlier rounds n
 {
   "contract": "mission/contract.md",
   "cap": 3,
+  "models": {
+    "implementers": [{"model": "anthropic/claude-opus-5-5", "source": "get_thread_status T-…impl"}],
+    "reviewer": {"model": "openai/gpt-6-astra", "source": "get_thread_status T-…review",
+                 "reason": "reviewer_model.py --kind code-1: first code-1 reviewer from a provider that wrote none of it (anthropic)"}
+  },
   "rounds": [
     {
       "round": 1,
@@ -39,6 +44,7 @@ One JSON file per review. Each round adds an entry to `rounds`; earlier rounds n
 | --- | --- |
 | `contract` | The calling mission contract, if any. Needed for a cap of 5 |
 | `cap` | Failed rounds before the disposition policy applies: 3, or 5 when the contract says so |
+| `models` | The record of who built and who reviewed: `implementers`, each model that wrote the change or its tests; `reviewer`, the model this review ran on, as `reviewer_model.py` picked it. Each is `{model, source}`; `source` says where the model was read (on Amp, `get_thread_status` and the thread ID). A person's code is `human`. Evidence only: `verdict` prints it and no rule fails on it, because the reviewer starts on another model by construction |
 | `round` | 1, 2, 3 … in order |
 | `base`, `head` | The revisions reviewed in this round: `base` is the target branch's commit, `head` the candidate's. Use commit hashes: a branch name moves. The change is `<base>...<head>`, from their merge-base |
 | `patch_id` | `git diff <base>...<head> \| git patch-id --verbatim`, first field (three dots: from the merge-base) |
@@ -103,4 +109,5 @@ was cut does not change it. Name the same base and head the review used.
 
 The script proves that each quote is in the file at the reviewed head, and that its origin
 matches the lines the change touched. It cannot prove that the reviewer read the callers, guards and tests it names,
-or that a `run:` output is real. Those stay the reviewer's evidence, and the report says so.
+or that a `run:` output is real, or that the models were read from the host as `source` says.
+Those stay the reviewer's evidence, and the report says so.

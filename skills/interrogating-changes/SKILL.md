@@ -1,6 +1,6 @@
 ---
 name: interrogating-changes
-description: "Adversarial, fresh-context review of a diff, branch or pull request, stricter than Amp's reviewing-code: a reviewer that never sees the author's claim that it works reads the change through five lenses (correctness, security, data and privacy, concurrency and state, tests with a mutation probe); a finding counts only when a run or a quoted read proves it and it was checked against callers, guards, tests and the base revision; regressions are labelled apart from defects that were already there; a severity ledger with stable IDs, a verdict tied to the exact patch (git patch-id), a lowered-bar check for weakened tests and CI, and the calling mission contract's disposition policy at the round cap. Use when a review gate in delivering or missioning needs a code review, for a standalone review of a diff, branch or pull request, or for an adversarial or security-minded review of a change. Not for reviewing documents, plans or designs (use goldfishing), or a quick informal second opinion (use Amp's reviewing-code)."
+description: "Adversarial, fresh-context review of a diff, branch or pull request, stricter than Amp's reviewing-code: a reviewer on another model, never told that it works, reads the change through five lenses (correctness, security, data and privacy, concurrency and state, tests with a mutation probe); a finding counts only when a run or a quoted read proves it and it was checked against callers, guards, tests and the base revision; regressions are labelled apart from defects that were already there; a severity ledger with stable IDs, a verdict tied to the exact patch (git patch-id), a lowered-bar check for weakened tests and CI, and the calling mission contract's disposition policy at the round cap. Use when a review gate in delivering or missioning needs a code review, for a standalone review of a diff, branch or pull request, or for an adversarial or security-minded review of a change. Not for reviewing documents, plans or designs (use goldfishing), or a quick informal second opinion (use Amp's reviewing-code)."
 ---
 
 # Interrogating changes
@@ -37,11 +37,20 @@ Give the reviewer:
 Never give it the author's claim that the change works, the test results the author reports, the
 author's conversation, or the verdict the author hopes for. The reviewer runs the tests itself.
 
-On Amp, start the reviewer with the host's subagent tool (the Task tool). For other hosts, and for
-the isolation check, see `reference/hosts.md` in the `goldfishing` skill; it is not repeated here.
-When no fresh reviewer is available, the review is **pending**. A review by the author is not
-fresh. If the request that reaches the reviewer already carries the author's claim, the reviewer
-sets it aside, says so in the report and runs every check itself; a reviewer that never saw the
+**Start the reviewer on another model.** Before starting it, read every model that wrote the
+change or its tests from the host (code a person wrote is `human`) and pick the reviewer's model
+with the `goldfishing` skill's `scripts/reviewer_model.py`: `--kind code-1` for gate one or a
+single review, `--kind code-2 --not <gate one's model>` for gate two (`ui` or `ui-complex` when the
+change alters what a user sees). On Amp start it with `create_thread` and that `model`; a Task
+subagent runs its parent's model, so it never reviews. `goldfishing`'s
+`reference/reviewer-models.md` gives the rotation, the UI rule and how each host sets the model;
+its `reference/hosts.md` gives the rest of each host's setup. Record the models and the reason in
+the ledger's `models` ([reference/ledger.md](reference/ledger.md)): evidence of who reviewed, not
+a check that fails.
+
+When no fresh reviewer on another model is available, the review is **pending**. A review by the
+author, or by another context on the author's model, is not fresh. If the request that reaches
+the reviewer already carries the author's claim, the reviewer sets it aside, says so in the report and runs every check itself; a reviewer that never saw the
 author's conversation still counts as fresh.
 
 ## 3. Run the five lenses
@@ -151,11 +160,14 @@ git diff <base>...<head> | python3 scripts/floor_guard.py
 It flags a removed assertion with no replacement, an added skip or focus marker, an added or
 widened checker silencer (`noqa`, `eslint-disable`, `@ts-ignore`, `type: ignore`, `nosec`,
 `nolint`), a lowered, removed or commented-out threshold (also a JaCoCo `<minimum>` in a pom or
-Gradle file), and an ignored failure in CI. It knows the skip forms of pytest, Jest, Vitest and
-bun (`test.if`, `describe.if`, `it.runIf`, `test.failing`, `{ skip: true }`) and XCTest
-(`XCTSkip`, `XCTSkipIf`). A line commented out with `#`, `//`, `;`, `/*`, `<!--` or `--` holds
+Gradle file), an ignored failure in CI, an added or raised test retry (`retries: 2`, `--retries 2`,
+`reruns = 2`, `pytest.mark.flaky`) in a test, test or build config, CI file or `verify.json`,
+and in `verify.json` a package newly set to `"mode": "observe"` or a package removed. It knows the skip forms of pytest, Jest, Vitest and
+bun (`test.if`, `describe.if`, `it.runIf`, `test.failing`, `{ skip: true }`), XCTest
+(`XCTSkip`, `XCTSkipIf`), xUnit and NUnit (`[Fact(Skip = ...)]`, `[Ignore]`, `Assert.Ignore`,
+`[Retry(3)]`) and Rust (`#[ignore]`, `#[allow(...)]`, nextest `retries`). A line commented out with `#`, `//`, `;`, `/*`, `<!--` or `--` holds
 no assertion and no threshold. Input with no diff prints "not run", never `pass`. It reads text
-patterns for common Python, JavaScript/TypeScript, Go, Swift, Java build, SQL, Lua, Haskell and
+patterns for common Python, JavaScript/TypeScript, Go, C#, Rust, Swift, Java build, SQL, Lua, Haskell and
 CI files, and may miss other forms: for example a skip option set from a variable
 (`{ skip: isCI }`) or an assertion in a framework it does not know. Accept a flag only
 with a reason the reviewer agrees with: `--accept <id>="<reason>"`. The reason prints in the
@@ -172,6 +184,7 @@ least a Major. That is how the verdict blocks on it.
 | "The bug was already there, so it is not ours." | Record it as pre-existing; do not hide it |
 | "One more round will fix it." | At the cap, follow the disposition policy |
 | "Only a small rebase happened." | Compare the patch ID. A different ID means a new review |
+| "A fresh subagent is independent enough." | It runs the author's model and shares its blind spots. Start the reviewer on the model `reviewer_model.py` picks |
 | "The skip is temporary." | Accept it with a reason, or remove it |
 
 ## Red flags
@@ -181,6 +194,7 @@ least a Major. That is how the verdict blocks on it.
 - A "pass" with no list of files read.
 - A finding whose text changed but whose ID stayed.
 - The reviewer was given the author's claim that it works.
+- The reviewer was started without picking its model first, or the models were not read from the host.
 - A new `noqa`, skip marker or lower threshold with no accepted reason.
 
 ## Adapt it
@@ -194,7 +208,8 @@ least a Major. That is how the verdict blocks on it.
 
 ## Check your work
 
-- `review_ledger.py check` prints `pass` on the final ledger.
+- `review_ledger.py check` prints `pass` on the final ledger, and its `models` names the reviewer's
+  model as picked, read from the host.
 - `review_ledger.py verdict` prints the candidate's patch ID and a verdict, not "stale".
 - `floor_guard.py` prints `pass`, or every flag has an accepted reason in the report.
 - Every finding has a run or a quote, a severity, a lens and an origin.

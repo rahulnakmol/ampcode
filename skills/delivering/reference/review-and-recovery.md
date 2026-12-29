@@ -2,8 +2,10 @@
 
 Run every fresh review with the `goldfishing` skill, which owns what a reviewer gets and never
 gets, severity, finding outcomes, failed reviewers and the review record. The milestone gates
-review code with `interrogating-changes`, which uses the same severity words and `goldfishing`'s
-host guide to start a fresh reviewer. In a contract mission,
+review code with `interrogating-changes`, which uses the same severity words. Every reviewer,
+item or gate, starts on the model `goldfishing`'s `scripts/reviewer_model.py` picks
+([its rotation](../../goldfishing/reference/reviewer-models.md)), so no review runs on its
+author's model. In a contract mission,
 the contract's disposition policy decides at a review cap (below), not the owner. Inspect
 referenced source; documents can be stale.
 
@@ -30,13 +32,17 @@ kickoff, not proof of runtime behavior.
 ## Item review
 
 Each item gets one fresh critic review against its definition of done and the cases it touches,
-before the child reports. Give the reviewer the item's contract slice, the diff and the evidence,
+after the child pushes. The steering thread starts it on the model `reviewer_model.py` picks
+from the child's model (a child creates no threads), and sends the findings to the child. Give the reviewer the item's contract slice, the diff and the evidence,
 not the author's reasoning or a desired conclusion.
 
 ## Milestone gates
 
-Give each gate reviewer the milestone's criteria and exit criteria, the closed case list, the base
-and head, the actual diff, and the test, CI and journey evidence. Push the head first; a branch name
+Give each gate reviewer the mission ID (only the ID, so a mission-run agent mode treats the review
+as a work item; the mission file holds the author's claims), the milestone's criteria and exit
+criteria, the closed case list, the base and head, the actual diff, and the test, CI and journey
+evidence. The reviewer runs the verification gate ([verification.md](verification.md)) again itself and records a failure as a
+finding under the tests lens; I/O in the core that the scan cannot see is a correctness finding. Push the head first; a branch name
 alone does not transfer unpushed work. Do not tell the reviewer which conclusion to reach.
 
 ### With `interrogating-changes`
@@ -101,8 +107,13 @@ finding unless it has an accepted reason. Report what the manual review did not 
   the patch ID keeps the gates' verdicts, but the checks run again on the new head. A manual
   review has no patch-bound verdict, so any new head voids it. High risk means independent
   reviewers and the full case list.
-- Independent means another context able to challenge the work; a different model brand is neither
-  needed nor enough. Self-review is not a fresh review.
+- Independent means a fresh context **on a model that implemented none of the change**: both are
+  needed, and neither is enough alone. Read each model from the host, not from the agent's own
+  claim (on Amp, `get_thread_status` returns a thread's `model`), pick the reviewer's model with
+  `reviewer_model.py` before starting it, and record the models and the reason in the ledger's
+  `models` as evidence. On Amp a Task subagent runs its parent's model, so start each reviewer
+  with `create_thread` and the picked `model`, and ask it to reply with its ledger.
+  Self-review is not a fresh review.
 
 ## Cap: follow the disposition policy
 
@@ -132,15 +143,19 @@ record, never in the contract, so the approval stands.
 
 An M or L item goes to a child thread; an XS or S item goes to a subagent. Every brief carries:
 
+- the mission ID and the mission file's path, so a mission-run agent mode treats the brief as a
+  work item of this mission and starts no kickoff of its own;
 - the item's contract slice: outcome, in and out of scope, definition of done, automated and human
   tests, trace, the cases it touches, and the defense;
 - the repository, the milestone branch on `origin`, the item branch name, and the files it may edit;
 - the five stop reasons, copied exactly, and the rule that anything else is a recorded assumption;
 - the reply route: the steering thread's ID for `send_thread_message`, and the report it expects
   (a teach-back of the outcome, approach, constraints, risks and first check; branch and head; each done line
-  with its evidence; the review record; assumptions; findings outside the case list);
-- the rules: work test-first, run the item review, push the item branch, create no threads, merge
-  nothing into `dev`.
+  with its evidence; assumptions; findings outside the case list);
+- the rules: work test-first, pass `verify_gate.py check` on the item head, push the item branch,
+  fix what the item review (started by the steering thread) finds, create no threads, merge
+  nothing into `dev`. The steering thread reads the child's model from the host; an XS or S
+  subagent runs the steering thread's model.
 
 Serialize shared writes; separate worktrees do not isolate databases, credentials, ports or
 deployment targets. Treat a child's report as a claim until its evidence and the combined
@@ -153,7 +168,7 @@ backstop. When a child settles, read it before acting:
 
 | What you find | Action |
 | --- | --- |
-| A report with evidence | Check it, merge the item branch into the milestone branch, run the checks |
+| A report with evidence | Check it, start the item review on the picked model (Item review, above), send its findings to the child; once the review passes, merge the item branch into the milestone branch and run the checks |
 | A question the contract or a safe default settles | Answer it and tell it to continue |
 | A stop for one of the five reasons | Record it; ask the owner if it is not settled; continue other work |
 | Idle with no report, or paused over usage | Tell it to continue |

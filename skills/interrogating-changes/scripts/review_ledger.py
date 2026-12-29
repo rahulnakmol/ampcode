@@ -10,7 +10,9 @@ check: exits 0 and prints "pass" when the ledger follows rules L1 to L9 in
 verdict: prints the candidate's patch ID (`git diff <base>...<head> | git patch-id --verbatim`;
 three dots, so the diff runs from the merge-base of base and head) and one verdict: "pass",
 "changes needed", "stale" (the ledger reviewed another patch), "ledger invalid" or
-"not reviewed" (no ledger). Exits 0 only on "pass".
+"not reviewed" (no ledger). Exits 0 only on "pass". It also prints the ledger's `models` record,
+which models reviewed and built the change, as evidence; the record never fails a check, because
+the reviewer is started on another model by construction (goldfishing's reviewer_model.py).
 
 Standard library only. The check proves that each quote is in the named file at the reviewed
 revision and that its origin matches the lines the change touched. It cannot prove that the reviewer read
@@ -156,6 +158,15 @@ def blocking(state):
     return [f for f in state.values() if f.get("status") == "open" and f.get("severity") in BLOCKING]
 
 
+def models_line(ledger):
+    """The ledger's record of which models reviewed and built the change, for the evidence."""
+    models = ledger.get("models") if isinstance(ledger.get("models"), dict) else {}
+    name = lambda e: e.get("model") if isinstance(e, dict) and isinstance(e.get("model"), str) else None
+    reviewer = name(models.get("reviewer")) or "not recorded"
+    built = [n for n in map(name, models.get("implementers") or []) if n] if isinstance(models.get("implementers"), list) else []
+    return f"reviewer model: {reviewer}; implementer models: {', '.join(built) or 'not recorded'}"
+
+
 def check(ledger, repo):
     problems = []
     add = lambda rule, message: problems.append(f"{rule}: {message}")
@@ -263,6 +274,7 @@ def verdict(args):
         return 1
     last = ledger["rounds"][-1]
     print(f"ledger patch-id: {last['patch_id']} (round {last['round']})")
+    print(models_line(ledger))
     if last["patch_id"] != candidate:
         print("verdict: stale: the ledger reviewed another patch; review this one again")
         return 1
